@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<inkscape-extension xmlns="http://www.inkscape.org/namespace/inkscape/extension">
+  <name>Send to Cricut</name>
+  <id>org.freecut.esp01.wifi</id>
+  <effect implements-custom-gui="true" needs-live-preview="false" needs-document="true">
+    <object-type>all</object-type>
+    <effects-menu><submenu name="Freecut"/></effects-menu>
+  </effect>
+  <script><command location="inx" interpreter="python">freecut_wifi.py</command></script>
+</inkscape-extension>

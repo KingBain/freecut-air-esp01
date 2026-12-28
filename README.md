@@ -71,6 +71,10 @@ The progress bar tracks commands sent to the cutter. **Stop** pauses transmissio
 
 See the [job controls and limits](esp01-firmware/README.md#use).
 
+## Sending directly from Inkscape
+
+Install the [Freecut extension for Inkscape 1.4+](inkscape/README.md) to send selected paths or all visible artwork over Wi-Fi. Open **Extensions → Freecut → Send to Cricut**, enter the path to `bridge.key` from `flash.py`, and click **Check connection**. Use **Dry run** to check placement before sending. Browser Stop and Resume controls only work for browser jobs.
+
 ## Project history
 
 This is a fork of a fork of a fork.

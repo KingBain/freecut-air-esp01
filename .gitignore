@@ -39,3 +39,6 @@ __pycache__/
 
 # PlatformIO
 .pio/
+
+# Local Freecut authentication key
+bridge.key
