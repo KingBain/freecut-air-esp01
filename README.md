@@ -5,6 +5,10 @@ Freecut Air is an open source project to replace the Cricut Expression's proprie
 Forked from https://github.com/thetazzbot/FreeExpression, which was originally forked from https://github.com/Arlet/Freecut.
 
 
+## ESP-01 and ESP-01S Wi-Fi bridge
+
+For a 1 MiB ESP8266, follow the [ESP-01 build, wiring and installation guide](esp01-firmware/README.md). This alternative bridge supports FCJ jobs, basic SVG outlines, a mat preview, Stop and Resume, an HPGL console and Wi-Fi setup. It uses different pins and firmware from the ESP32-S3 below. AVR programming still requires a separate programmer.
+
 ## About the Cricut
 
 > Cricut cutting machines can be had for about $50 or less on Craigslist. They contain two stepper motors, a moving solenoid powered knife holder that generates 12 volts to the solenoid using PWM. They typically contain wheels that control speed, pressure, and other settings (one of them is usually an optical encoder, the others are potentiometers), a display of sorts, and a keyboard that has a ton of fairly useless buttons with green LED backlights. Additionally, an onboard USB port and the Atmel ATMega1281 chip running at 16mhz provides all the horsepower you would need. The stepper motors are controlled by eight mosfets. So in reality, you get a fairly decent XY controller board with a PWM output for solenoid or laser control for cheap!

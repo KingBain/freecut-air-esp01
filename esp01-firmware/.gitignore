@@ -1,0 +1,8 @@
+bridge.key
+.pio/
+.venv/
+__pycache__/
+bridge.bin
+bridge.sha256
+config.bin
+src/page.h
