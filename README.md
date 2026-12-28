@@ -21,6 +21,22 @@ On my CREX001, I connected the serial lines directly to the ESP-01S without a re
 >
 > Use a level shifter for the serial lines and a regulated **3.3 V supply** for the ESP. A resistor divider can reduce a signal voltage but cannot power the module. Never connect 5 V directly to ESP VCC.
 
+### Where did the 5 V go?
+
+When I looked for similar builds, I found that “running at 5 V” could mean two different things. Here’s what people actually tested or reported.
+
+**Serial and GPIO signals**
+
+- [Arduino Forum — ESP-01 USB programmer](https://forum.arduino.cc/t/is-it-correct-to-power-esp-01-by-5-volts/437766). The owner initially reported 5 V on VCC. A second measurement showed 3.3 V on VCC and 4.9 V on RX and TX.
+- [Baoshi — ESP8266 I/O bench test](https://ba0sh1.com/2016/08/03/is-esp8266-io-really-5v-tolerant/). Baoshi tested GPIO inputs on an ESP-12E breakout while powering the chip at 3.3 V.
+- [Hackaday — Avian’s curve tracer experiment](https://hackaday.com/2022/05/12/is-esp8266-5-v-tolerant-this-curve-tracer-says-yes/). The test measured input current over a range of voltages with a 1 kΩ series resistor. That resistor makes the setup different from my direct serial connection.
+
+**Module power (VCC)**
+
+- [AskElectronics — ESP-01 accidentally powered from a 5 V rail](https://www.reddit.com/r/AskElectronics/comments/18oyzz5/). The owner reported that the LEDs still lit after a few seconds at 5 V but firmware uploads failed. The cause of the failure was never confirmed.
+
+None of these reports establishes that a bare ESP-01 can run reliably from a 5 V supply. Use regulated 3.3 V on VCC.
+
 ## Getting started
 
 1. **Check the cutter.** If your Expression already runs Freecut Air, skip to step 2. Otherwise, follow the [cutter firmware guide](docs/expression.md). Installing it requires a separate AVR programmer and **permanently erases the factory firmware**. Original cartridges will no longer work.
