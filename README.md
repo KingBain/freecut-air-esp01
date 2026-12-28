@@ -61,7 +61,11 @@ There's a difference between tolerating a 5 V signal and operating from a 5 V po
 
 4. **Try a dry run.** Remove the blade, load the mat and open [star.svg](esp01-firmware/star.svg) in the web interface. Check the preview and select **Send & cut**.
 
-## Working with designs
+## Working with designs in Freecut Studio 1.5
+
+[Freecut Studio](esp01-firmware/README.md#freecut-studio-15) runs in your browser. Import a PNG or JPEG to trace its outlines, add text using device fonts, and group, align or weld shapes. Switch between inches and millimetres as you lay out the mat. The browser saves a recovery draft locally.
+
+For a sticker border, select your design and choose **Align & offset → Add outline**. Enable **Selected only** while the new outline is selected. Check that the artwork inside is grey, then use **Frame** to preview the border’s footprint before cutting.
 
 Drag a Freecut Job (`.fcj`) or a simple SVG outline onto the cutting mat. For complex designs, use the [Python SVG exporter](docs/expression.md#cutting-an-svg) to generate a job and preview it before sending.
 

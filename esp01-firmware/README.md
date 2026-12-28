@@ -2,6 +2,16 @@
 
 This optional ESP8266 bridge needs **1 MiB of flash** and a Cricut Expression already running Freecut Air. It hosts its own browser UI and sends HPGL over J5 at 9600 baud with XON/XOFF. It does not program the AVR. Use the [ESP32-S3 bridge](https://github.com/sammothxc/freecut-air) if you need that feature.
 
+## Freecut Studio 1.5
+
+See START-HERE.txt for the eight editing features and the upgrade command. All artwork processing runs locally in the browser. The included JavaScript Clipper 6.4.2 library performs polygon unions and offsets under the Boost Software License in studio/clipper-LICENSE.txt.
+
+Weld and offset work on closed contours. Nested contours within one object alternate between solid and hole. Separate objects are merged as solids with their own holes. Inspect complex or self-intersecting artwork. Group keeps the source paths editable after ungrouping. Weld produces paths and loses editable lettering. Undo restores the originals. Outer borders only removes internal hole paths from the generated offset. The border and its source will both cut unless you limit the selection.
+
+PNG and JPEG tracing uses a single brightness threshold and ignores transparent pixels. Start with high-contrast logos up to 10 MiB and 24 megapixels. Images are sampled at up to 1200 pixels along the long edge. Small specks are filtered out. Inspect fine details before cutting. Projects allow 500 objects and 40,000 points. The normalized command limit remains 160 KiB.
+
+Project coordinates stay in inches. Metric mode labels the existing grid at 25.4 mm intervals and snaps to 1 mm. Text sizes remain in points. A draft is stored locally for this browser profile and bridge address. Clearing site data removes the draft. New clears the current draft. Choose Restore mat or Discard draft after reloading to re-enable autosave. Recovery never starts motion. Save a project file before changing browsers or addresses.
+
 ## Build
 
 Install Python 3.9+ and PlatformIO Core. From this directory run the following commands, using a separate virtual environment for esptool if necessary.
@@ -88,11 +98,15 @@ Only browser jobs provide the web progress and Stop/Resume controls. The optiona
 Run these in this directory with Python, g++, and Playwright for Python.
 
 ```sh
+python pack.py
 python test_bridge.py
 python test_motion.py
 python -m pip install playwright
 python -m playwright install chromium
 python test_ui.py
+python test_studio.py
+python test_fonts.py
+python test_layout.py
 ```
 
 The tests exercise the configuration layout, TCP protocol, simulated serial transmission and browser UI with mocked HTTP. Use the CHROME environment variable for a local Chromium executable. Verify the real cutter separately with the blade removed.

@@ -332,7 +332,10 @@ void monitor(){
 void info(){
   if(!authorized("info")){reply(403,"Sign in again.");return;}
   String ss=WiFi.SSID();
-  String data=WiFi.localIP().toString()+"\n"+WiFi.macAddress()+"\n"+String(WiFi.RSSI())+"\n"+String(ESP.getFreeHeap())+"\n"+String(ESP.getChipId(),HEX)+"\n"+tcpName()+"\n"+ss;
+  FSInfo fs{};
+  unsigned freeKiB=mounted && LittleFS.info(fs)?(fs.totalBytes-fs.usedBytes)/1024:0;
+  String diag=String(millis()/1000)+","+String(freeKiB)+","+String(ESP.getFlashChipRealSize()/1024)+","+String(received)+","+(fault?"Fault":paused?"XOFF":"Ready");
+  String data=WiFi.localIP().toString()+"\n"+WiFi.macAddress()+"\n"+String(WiFi.RSSI())+"\n"+String(ESP.getFreeHeap())+"\n"+String(ESP.getChipId(),HEX)+"\n"+tcpName()+"\n"+diag+"\n"+ss;
   reply(200,data);
 }
 void connectTo(const String&,const String&);

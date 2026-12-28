@@ -1,0 +1,28 @@
+Freecut Studio 1.5 | 1 MiB ESP-01S | Firmware upgrade
+
+If using GitHub source, follow the Build section in README.md first to generate bridge.bin and bridge.sha256. If using the prebuilt package, extract the whole archive. With the existing Freecut Web ESP detached from the cutter and in programming mode, run this in the directory containing upgrade.py
+
+py .\upgrade.py COM3
+
+Use your actual port and esptool 4.8.1. Wait for verification. Do not erase the flash. Power off, release GPIO0 from ground, disconnect the programmer and reboot with regulated 3.3 V. Refresh the page with Ctrl+F5. This upgrade preserves the Wi-Fi and TCP settings. No change to Inkscape or the AVR is required.
+
+New in Studio 1.5
+
+1. Weld merges overlapping closed shapes. Undo restores the sources.
+2. Align & offset creates a separate border. Use negative values for an inset.
+3. Shift-click or use Multi-select to pick several objects, then Group or Ungroup.
+4. Align to a selection or the mat. Space three or more objects evenly.
+5. Import PNG or JPEG, adjust the threshold, then Add outlines.
+6. Selected only limits both Frame and Cut. Grey artwork stays on the mat.
+7. Switch between inches and mm in Artwork.
+8. Restore mat recovers your last draft in this browser. Save a project file for a permanent copy.
+
+For a sticker border, select the artwork, open Align & offset, choose Add outline, then check Selected only. Confirm the original is grey and the border is dark. Check Frame before cutting. Repeat sends the previous job regardless of selection.
+
+Text > Find device fonts checks common families that the browser can render. Select one from the Font list. Use font by name lets you type a family that is not listed. Fonts stay on this device. Available names and substitutions vary by browser and OS.
+
+On ordinary HTTP, Studio traces a high-resolution browser rendering. Check the mat preview for substitutions, joined letters, small holes, and fine strokes before cutting. In secure contexts with local font access granted, supported fonts use their own vector outlines. Import TTF / OTF remains available in both modes.
+
+Save projects to keep their paths. Re-editing text on another device may require the same font. Test on scrap. The settings and console passwords, bridge modes and 160 KiB job limit are unchanged.
+
+The source is included. python pack.py, pio run, python pack.py bin rebuild the firmware. See README.md and COPYING.

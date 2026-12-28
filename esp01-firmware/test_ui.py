@@ -16,15 +16,17 @@ def respond(route):
     global state,nonce,job,digest,n,key,password
     req=route.request
     path=req.url.split('/')[-1]
-    if path in ('','sha256.min.js'):
-        return route.fulfill(path=root/(path or 'index.html'))
+    if not path:
+        import gzip
+        data=bytes(map(int,(root/'src/page.h').read_text().split('{')[1].split('}')[0].split(',')))
+        return route.fulfill(body=gzip.decompress(data),content_type='text/html; charset=utf-8')
     if path in ('login','info','settings','console','monitor'):
         cmd=req.post_data
         sign=('console:' if path=='console' else '')+cmd
         secret=password if path=='login' else key
         if req.headers['x-sign']!=hmac.digest(secret.encode(),(nonce+':'+sign).encode(),'sha256').hex():
             return route.fulfill(status=403,body='Incorrect web password.')
-        if path=='info':return route.fulfill(body='192.0.2.10\n02:00:00:00:00:01\n-49\n22408\n000001\nlegacy\nTestNetwork')
+        if path=='info':return route.fulfill(body='192.0.2.10\n02:00:00:00:00:01\n-49\n22408\n000001\nlegacy\n60,198,1024,32,Ready\nTestNetwork')
         if path=='monitor':return route.fulfill(body='Freecut Air\n')
         nonce=secrets.token_hex(16)
         if path=='login':return route.fulfill(body=key)
@@ -60,7 +62,7 @@ with sync_playwright() as pw:
     p=b.new_page(viewport={'width':1200,'height':820})
     p.set_default_timeout(4000)
     errors=[]
-    p.on('pageerror',lambda e:errors.append(e))
+    p.on('pageerror',lambda e:(print('page error',e),errors.append(e)))
     p.on('dialog',lambda d:d.accept())
     p.route('**/*',respond)
     p.goto('http://mock.local/')
