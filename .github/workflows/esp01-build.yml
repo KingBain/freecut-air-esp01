@@ -1,9 +1,9 @@
-name: ESP-01 bridge
+name: ESP-01 Bridge Firmware Build
 on:
   pull_request:
     paths:
       - 'esp01-firmware/**'
-      - '.github/workflows/esp01.yml'
+      - '.github/workflows/esp01-build.yml'
   workflow_dispatch:
 
 permissions:
