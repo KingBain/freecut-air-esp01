@@ -4,6 +4,23 @@ Control a Cricut Expression V1 over Wi-Fi from a browser. The ESP-01 hosts the w
 
 This fork focuses on **ESP8266 modules with 1 MiB of flash**. For ESP32-S3 wiring, firmware and wireless AVR programming, see [Freecut Air upstream](https://github.com/sammothxc/freecut-air).
 
+## Why the ESP-01?
+
+I had a Cricut Expression (CREX001) and a few ESP-01 modules in a drawer. All I wanted was a way to send a design to the cutter over Wi-Fi. Could one of those little boards do the job?
+
+The first version was a Wi-Fi-to-serial bridge. I sent a one-inch square from PowerShell and watched the carriage and rollers trace it with the blade removed. That was the first sign the whole path worked. The next question was whether the same 1 MiB module could host the web interface, too.
+
+It could. The browser does the work of drawing the preview and converting simple SVG outlines. The ESP stores one job at a time and feeds commands to the cutter as it’s ready for them.
+
+### What I actually wired
+
+On my CREX001, I connected the serial lines directly to the ESP-01S without a resistor voltage divider or a logic-level converter. The wireless motion test passed, and the setup is still working on my machine. I haven’t tested long-term reliability or other board revisions.
+
+> [!CAUTION]
+> **Use the [recommended wiring](esp01-firmware/Wiring.md) when building your own.** The cutter uses 5 V logic. [Espressif’s ESP8266EX datasheet](https://documentation.espressif.com/0a-esp8266ex_datasheet_en.pdf#page=24) lists 3.6 V as the maximum high input voltage. A direct connection from the cutter’s TX pin can damage the ESP’s RX input even if communication works.
+>
+> Use a level shifter for the serial lines and a regulated **3.3 V supply** for the ESP. A resistor divider can reduce a signal voltage but cannot power the module. Never connect 5 V directly to ESP VCC.
+
 ## Getting started
 
 1. **Check the cutter.** If your Expression already runs Freecut Air, skip to step 2. Otherwise, follow the [cutter firmware guide](docs/expression.md). Installing it requires a separate AVR programmer and **permanently erases the factory firmware**. Original cartridges will no longer work.
