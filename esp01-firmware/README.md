@@ -1,6 +1,6 @@
 # Freecut Air on ESP-01 and ESP-01S
 
-This optional ESP8266 bridge needs **1 MiB of flash** and a Cricut Expression already running Freecut Air. It hosts its own browser UI and sends HPGL over J5 at 9600 baud with XON/XOFF. It does not program the AVR. Use the [ESP32-S3 bridge](../README.md) if you need that feature.
+This optional ESP8266 bridge needs **1 MiB of flash** and a Cricut Expression already running Freecut Air. It hosts its own browser UI and sends HPGL over J5 at 9600 baud with XON/XOFF. It does not program the AVR. Use the [ESP32-S3 bridge](https://github.com/sammothxc/freecut-air) if you need that feature.
 
 ## Build
 
