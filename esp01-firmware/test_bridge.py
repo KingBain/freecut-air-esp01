@@ -20,6 +20,17 @@ class Bridge(unittest.TestCase):
         for bad in [raw[:-1],raw.replace(b'VS4',b'VS5'),fixture(b'IN;\nVS4;\nFS6;\nPD0,4801;\nPU0,0;'),fixture(b'IN;\nVS4;\nFS6;\nPD2,3;')]:
             with self.assertRaises(ValueError):
                 send.job(bad)
+    def test_access_modes(self):
+        a,b=socket.socketpair()
+        with a,b:
+            salt=bytes(range(12))
+            b.sendall(b'FCB2'+salt)
+            self.assertEqual(send.negotiate(a,'bridge-test'),hashlib.pbkdf2_hmac('sha256',b'bridge-test',salt,100000))
+            b.sendall(b'FREECUT-OPEN-v01'+bytes(16)+b'K')
+            self.assertEqual(send.frame(a,send.negotiate(a,''),b''),b'K')
+            self.assertEqual(send.exact(b,34),bytes(2)+b'OPEN'+bytes(28))
+            b.sendall(b'FCB2'+salt)
+            with self.assertRaises(ValueError):send.negotiate(a,'')
     def test_socket(self):
         a,b=socket.socketpair()
         with a,b:

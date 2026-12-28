@@ -141,14 +141,28 @@ def exact(sock,n):
         chunk=sock.recv(n-len(data))
         if not chunk:
             if data==b'B':raise ValueError('Bridge busy. Finish the browser job first.')
-            raise ValueError('Bridge closed connection. Check the device address and bridge.key from the last full flash.')
+            raise ValueError('Bridge closed connection. Check the address and serial bridge password or legacy key.')
         data+=chunk
     return data
+
+def negotiate(sock,secret):
+    # Byte keys are for legacy firmware. Only an explicit blank string opts in to open mode.
+    if isinstance(secret,bytes):
+        return secret
+    hello=exact(sock,16)
+    if hello==b'FREECUT-OPEN-v01':
+        if secret:raise ValueError('Bridge has no password. Clear the field or enable a password in web Settings.')
+        return None
+    if not hello.startswith(b'FCB2'):
+        raise ValueError('Select a serial bridge mode in web Settings or use the original key file.')
+    if not re.fullmatch(r'[ -~]{8,63}',secret):
+        raise ValueError('Enter the bridge password set in web Settings (8–63 printable ASCII characters).')
+    return hashlib.pbkdf2_hmac('sha256',secret.encode('ascii'),hello[4:],100000)
 
 def frame(sock,key,block):
     challenge=exact(sock,16)
     msg=len(block).to_bytes(2,'big')+block
-    sock.sendall(msg+hmac.new(key,challenge+msg,hashlib.sha256).digest())
+    sock.sendall(msg+(b'OPEN'+bytes(28) if key is None else hmac.digest(key,challenge+msg,'sha256')))
     reply=exact(sock,1)
     require(reply!=b'F','ESP reported a fault. Inspect and reset the cutter and bridge.')
     require(reply in (b'K',b'P') and (not block or reply==b'K'),'Unexpected bridge reply.')
@@ -159,6 +173,7 @@ def transfer(host,port,key,data=()):
     try:
         with socket.create_connection((host,port),timeout=6) as sock:
             sock.settimeout(8)
+            key=negotiate(sock,key)
             for block in data:
                 started=True
                 sock.settimeout(135)
@@ -231,11 +246,11 @@ class Freecut(inkex.EffectExtension):
                 return
         host=o.host.strip()
         require(re.fullmatch(r'[a-zA-Z0-9.-]+',host) and 1<=o.port<=65535,'Enter the IP address or hostname without http:// and a valid port.')
-        key=key_from(o.keyfile)
+        key=key_from(o.keyfile) if o.keyfile else getattr(o,'bridge_password','')
         ready=transfer(host,o.port,key)
         require(ready==b'K','Bridge authenticated but paused (XOFF). Wait for the cutter.')
         if o.action=='check':
-            report(f'Freecut • {host}:{o.port} accepted the key. No motion requested. This checks the ESP only.')
+            report(f'Freecut • {host}:{o.port} connected. No motion requested. This checks the ESP only.')
             return
         if not (ask or confirm)(description+f'\n\nStart cutting on {host}:{o.port}?\nCheck mat, origin, blade and clearance. Stay with the cutter.'):
             return
@@ -247,6 +262,7 @@ def panel(ext):
     import json, threading
     o=ext.options
     prefs=Path(os.environ.get('APPDATA',str(Path.home()/'.config')))/'Freecut'/'settings.json'
+    legacy_requested=bool(o.keyfile)
     try:
         settings=json.loads(prefs.read_text(encoding='utf8'))
         if isinstance(settings,dict):
@@ -289,7 +305,19 @@ def panel(ext):
     host,key=Gtk.Entry(text=o.host),Gtk.Entry(text=o.keyfile)
     port=spin(o.port,65535)
     row('Bridge',host,Gtk.Label(label='Port'),port)
-    row('Key file',key)
+    password=Gtk.Entry(visibility=False)
+    password.set_placeholder_text('Leave blank for No password')
+    row('Bridge password',password)
+    legacy=Gtk.CheckButton(label='Use original bridge.key file')
+    key.set_no_show_all(True)
+    key.set_placeholder_text('Full path to bridge.key')
+    def toggle_legacy(widget):
+        key.set_visible(widget.get_active())
+        password.set_sensitive(not widget.get_active())
+    legacy.connect('toggled',toggle_legacy)
+    box.add(legacy)
+    box.add(key)
+    legacy.set_active(legacy_requested)
     status=Gtk.Label(label='Dry run checks size and placement without moving the cutter.',xalign=0,yalign=0)
     status.set_line_wrap(True)
     status.set_max_width_chars(59)
@@ -334,7 +362,12 @@ def panel(ext):
         if busy:return
         busy=True
         o.action=action
-        o.host,o.keyfile=host.get_text().strip(),key.get_text().strip()
+        o.host=host.get_text().strip()
+        o.keyfile=key.get_text().strip() if legacy.get_active() else ''
+        if action!='dry' and legacy.get_active() and not o.keyfile:
+            finish('Enter the full path to bridge.key or turn off legacy mode.')
+            return
+        o.bridge_password=password.get_text() if not legacy.get_active() else ''
         for w in (speed,pressure,copies,port):w.update()
         o.speed,o.pressure,o.copies,o.port=[w.get_value_as_int() for w in (speed,pressure,copies,port)]
         o.scope=['selected','all'][scope.get_active()]
@@ -342,9 +375,11 @@ def panel(ext):
         o.mirror=mirror.get_active()
         try:
             prefs.parent.mkdir(parents=True,exist_ok=True)
-            prefs.write_text(json.dumps({k:getattr(o,k) for k in ('host','port','keyfile','mat','speed','pressure')}),encoding='utf8')
+            values={k:getattr(o,k) for k in ('host','port','mat','speed','pressure')}
+            values['keyfile']=key.get_text().strip()
+            prefs.write_text(json.dumps(values),encoding='utf8')
         except OSError:pass
-        status.set_text({'check':'Checking Wi-Fi and key…','dry':'Checking artwork…','cut':'Preparing job. Stay with the cutter until motion stops.'}[action])
+        status.set_text({'check':'Checking bridge access…','dry':'Checking artwork…','cut':'Preparing job. Stay with the cutter until motion stops.'}[action])
         box.set_sensitive(False)
         threading.Thread(target=work,daemon=True).start()
     for title,action in [('Check connection','check'),('Dry run','dry'),('Send cut job…','cut')]:

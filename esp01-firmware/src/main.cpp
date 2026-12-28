@@ -45,16 +45,33 @@ bool readAll(WiFiClient &s,uint8_t *p,size_t n) {
   }
   return true;
 }
-// Every frame has a fresh challenge. No command is sent until authenticated.
+// Legacy clients receive the original challenge immediately. New modes
+// advertise a 16-byte greeting once, before the first frame.
+enum TcpMode { TCP_LEGACY, TCP_PASSWORD, TCP_OPEN, TCP_DISABLED };
+TcpMode tcpMode=TCP_LEGACY;
+uint8_t tcpKey[32],tcpSalt[12];
+const char *tcpName(){
+  switch(tcpMode){
+    case TCP_OPEN:return "open";
+    case TCP_PASSWORD:return "password";
+    case TCP_LEGACY:return "legacy";
+    default:return "disabled";
+  }
+}
 bool frame(WiFiClient &s,uint8_t *data,uint16_t &n) {
   uint8_t challenge[16],header[2],tag[32],expected[32];
   if(os_get_random(challenge,sizeof challenge)!=0 ||
      s.write(challenge,16)!=16 || !readAll(s,header,2)) return false;
   n=(header[0]<<8)|header[1];
   if(n>512 || !readAll(s,data,n) || !readAll(s,tag,32)) return false;
+  if(tcpMode==TCP_OPEN){
+    // Require an explicit open-mode client, never accept a failed password.
+    const uint8_t openTag[32]={'O','P','E','N'};
+    return !memcmp(tag,openTag,sizeof openTag);
+  }
   br_hmac_key_context key;
   br_hmac_context h;
-  br_hmac_key_init(&key,&br_sha256_vtable,cfg.key,32);
+  br_hmac_key_init(&key,&br_sha256_vtable,tcpMode==TCP_PASSWORD?tcpKey:cfg.key,32);
   br_hmac_init(&h,&key,32);
   br_hmac_update(&h,challenge,16);
   br_hmac_update(&h,header,2);
@@ -85,6 +102,12 @@ void session(WiFiClient &s) {
   uint16_t n;
   bool started=false;
   s.setNoDelay(true);
+  if(tcpMode==TCP_DISABLED)return;
+  if(tcpMode==TCP_PASSWORD){
+    if(s.write((const uint8_t*)"FCB2",4)!=4 || s.write(tcpSalt,12)!=12)return;
+  }else if(tcpMode==TCP_OPEN){
+    if(s.write((const uint8_t*)"FREECUT-OPEN-v01",16)!=16)return;
+  }
   while(s.connected()) {
     if(!frame(s,data,n)) break;
     if(fault) { s.write('F'); return; }
@@ -228,6 +251,44 @@ void usePasswords(String w,String a,String salt){
   browserToken=mac(cfg.key,32,"browser:"+w+":"+salt);
 }
 String revision;
+// A separate signed record keeps FC01, Wi-Fi and web credentials intact.
+bool validTcp(const String &v){
+  if(v=="open" || v=="legacy")return true;
+  if(v.length()!=88)return false;
+  for(unsigned i=0;i<v.length();++i)if(!isxdigit(v[i]))return false;
+  return true;
+}
+void applyTcp(const String &v){
+  if(v=="open"){tcpMode=TCP_OPEN;return;}
+  if(v=="legacy"){tcpMode=TCP_LEGACY;return;}
+  for(unsigned i=0;i<44;i++){
+    uint8_t b=strtoul(v.substring(2*i,2*i+2).c_str(),nullptr,16);
+    if(i<12)tcpSalt[i]=b;else tcpKey[i-12]=b;
+  }
+  tcpMode=TCP_PASSWORD;
+}
+void loadTcp(){
+  if(!mounted){tcpMode=TCP_DISABLED;return;}
+  if(!LittleFS.exists("/tcp"))return;
+  tcpMode=TCP_DISABLED;
+  File f=LittleFS.open("/tcp","r");
+  if(!f || f.size()>154)return;
+  String v=f.readStringUntil('\n'),tag=f.readStringUntil('\n');
+  if(validTcp(v) && tag.length()==64 && same(tag,mac(cfg.key,32,"tcp:"+v)))applyTcp(v);
+}
+bool saveTcp(const String &v){
+  if(!mounted || !validTcp(v))return false;
+  String tag=mac(cfg.key,32,"tcp:"+v);
+  String body=v+"\n"+tag+"\n";
+  if(tag.length()!=64 || body.length()!=v.length()+66)return false;
+  File f=LittleFS.open("/tcp.tmp","w");
+  if(!f)return false;
+  bool ok=f.print(body)==body.length();
+  f.close();
+  if(!ok || !LittleFS.rename("/tcp.tmp","/tcp"))return false;
+  applyTcp(v);
+  return true;
+}
 void readPasswords(){
   revision="initial";
   usePasswords(hashText(String("freecut:")+defaultWeb),defaultAP,revision);
@@ -271,7 +332,7 @@ void monitor(){
 void info(){
   if(!authorized("info")){reply(403,"Sign in again.");return;}
   String ss=WiFi.SSID();
-  String data=WiFi.localIP().toString()+"\n"+WiFi.macAddress()+"\n"+String(WiFi.RSSI())+"\n"+String(ESP.getFreeHeap())+"\n"+String(ESP.getChipId(),HEX)+"\n"+ss;
+  String data=WiFi.localIP().toString()+"\n"+WiFi.macAddress()+"\n"+String(WiFi.RSSI())+"\n"+String(ESP.getFreeHeap())+"\n"+String(ESP.getChipId(),HEX)+"\n"+tcpName()+"\n"+ss;
   reply(200,data);
 }
 void connectTo(const String&,const String&);
@@ -283,6 +344,12 @@ void change(){
   if(!nonce.length()){reply(500,"Restart the bridge.");return;}
   if(b=="reboot"){
     reply(200,"Restarting the bridge.");delay(300);ESP.restart();return;
+  }
+  if(b.startsWith("tcp:")){
+    String value=b.substring(4);
+    if(!validTcp(value)){reply(400,"Invalid serial bridge setting.");return;}
+    if(!saveTcp(value)){reply(500,"Cannot save bridge setting.");return;}
+    reply(200,tcpName());return;
   }
   if(b.startsWith("wifi:")){
     int mid=b.indexOf('\n',5);
@@ -399,6 +466,7 @@ void setup(){
     f.close();LittleFS.remove("/cut");
   }
   readPasswords();
+  loadTcp();
   http.on("/login",HTTP_POST,login);
   http.on("/monitor",HTTP_POST,monitor);
   http.on("/info",HTTP_POST,info);

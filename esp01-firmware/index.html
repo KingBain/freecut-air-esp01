@@ -59,6 +59,14 @@ dd{margin:0;text-align:right;overflow-wrap:anywhere;font-weight:550}dt{color:#52
 <label>New password<input id="webPass" type="password" required minlength="8" maxlength="63" autocomplete="new-password"></label>
 <label>Confirm password<input id="webAgain" type="password" required autocomplete="new-password"></label>
 <button class="primary">Save web password</button></form>
+<form id="tcpForm"><h2>Serial bridge · TCP 9100</h2>
+<p class="sub">Current access: <b id="tcpStatus"></b>. This only affects Inkscape and TCP senders.</p>
+<label>New bridge password<input id="tcpPass" type="password" required minlength="8" maxlength="63" autocomplete="new-password"></label>
+<label>Confirm bridge password<input id="tcpAgain" type="password" required autocomplete="new-password"></label>
+<button class="primary">Save bridge password</button>
+<p class="sub">With no password, anyone who can reach port 9100 can move the cutter. Use only on a trusted network.</p>
+<button type="button" id="tcpOpen">No password</button>
+<button type="button" id="tcpLegacy">Use original key file</button></form>
 <form id="apForm"><h2>Recovery hotspot</h2><p class="sub">After 45 seconds offline, join <b id="apName"></b> and open 192.168.4.1.</p>
 <label>New hotspot password<input id="apPass" type="password" required minlength="8" maxlength="63" autocomplete="new-password"></label>
 <label>Confirm hotspot password<input id="apAgain" type="password" required autocomplete="new-password"></label>
@@ -263,7 +271,7 @@ function logout(message=''){
  $('signin').hidden=false;$('tabs').hidden=true
  for(const part of ['settings','cutting','console'])$(part).hidden=true
  $('signinError').textContent=message;$('login').reset();toast('')
- for(const f of ['apForm','wifiForm','webForm'])$(f).reset()
+ for(const f of ['apForm','wifiForm','webForm','tcpForm'])$(f).reset()
  $('incoming').textContent='Waiting for serial output…';$('history').replaceChildren();$('cmd').value='';seen=''
 }
 function navigate(id){
@@ -284,7 +292,8 @@ async function refresh(){await api('/status')}
 async function info(){
  const data=(await signed('info','info')).split('\n')
  must(data.length>=6,'Device information unavailable.')
- const [ip,mac,signal,heap,id,...ssid]=data
+ const [ip,mac,signal,heap,id,mode,...ssid]=data
+ $('tcpStatus').textContent=tcpLabel(mode)
  $('ip').textContent=ip;$('mac').textContent=mac;$('rssi').textContent=signal+' dBm'
  $('network').textContent=ssid.join('\n');$('heap').textContent=(Number(heap)/1024).toFixed(1)+' KiB'
  $('apName').textContent='Freecut-Setup-'+id
@@ -331,6 +340,39 @@ async function start(saved){
 $('login').onsubmit=e=>{e.preventDefault();start(false)}
 $('signout').onclick=()=>logout()
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>navigate(b.dataset.tab)
+function tcpLabel(mode){
+ return ({open:'No password',password:'Bridge password',legacy:'Original key file',disabled:'Disabled'})[mode]||'Unknown'
+}
+// PBKDF2-HMAC-SHA256, one 32-byte block. HTTP LAN pages lack SubtleCrypto.
+async function tcpVerifier(pass){
+ const salt=Array.from(crypto.getRandomValues(new Uint8Array(12)))
+ const hex=a=>Array.from(a,x=>x.toString(16).padStart(2,'0')).join('')
+ let u=sha256.hmac.array(pass,salt.concat([0,0,0,1])),out=u.slice()
+ for(let i=1;i<100000;i++){
+   u=sha256.hmac.array(pass,u)
+   for(let j=0;j<32;j++)out[j]^=u[j]
+   if(i%3000===0)await new Promise(r=>setTimeout(r,0))
+ }
+ return hex(salt)+hex(out)
+}
+async function setTcp(value){
+ const mode=await signed('settings','tcp:'+value)
+ $('tcpForm').reset()
+ $('tcpStatus').textContent=tcpLabel(mode)
+ toast('Serial bridge saved. '+tcpLabel(mode)+'.')
+}
+$('tcpForm').onsubmit=e=>{
+ e.preventDefault()
+ act(async()=>{
+   const pass=$('tcpPass').value
+   must(pass===$('tcpAgain').value,'The bridge passwords do not match.')
+   must(/^[ -~]{8,63}$/.test(pass),'Use 8–63 printable ASCII characters.')
+   toast('Saving bridge password…')
+   await setTcp(await tcpVerifier(pass))
+ })
+}
+$('tcpOpen').onclick=()=>{if(confirm('Allow anyone who can reach TCP port 9100 to operate the cutter without a password?'))act(()=>setTcp('open'))}
+$('tcpLegacy').onclick=()=>{if(confirm('Require the original bridge.key file again?'))act(()=>setTcp('legacy'))}
 for(const type of ['web','ap'])$(type+'Form').onsubmit=e=>{
  e.preventDefault()
  act(async()=>{

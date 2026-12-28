@@ -24,11 +24,13 @@ def respond(route):
         secret=password if path=='login' else key
         if req.headers['x-sign']!=hmac.digest(secret.encode(),(nonce+':'+sign).encode(),'sha256').hex():
             return route.fulfill(status=403,body='Incorrect web password.')
-        if path=='info':return route.fulfill(body='192.0.2.10\n02:00:00:00:00:01\n-49\n22408\n000001\nTestNetwork')
+        if path=='info':return route.fulfill(body='192.0.2.10\n02:00:00:00:00:01\n-49\n22408\n000001\nlegacy\nTestNetwork')
         if path=='monitor':return route.fulfill(body='Freecut Air\n')
         nonce=secrets.token_hex(16)
         if path=='login':return route.fulfill(body=key)
         calls.append(cmd)
+        if cmd.startswith('tcp:'):
+            return route.fulfill(body=cmd[4:] if cmd in ('tcp:open','tcp:legacy') else 'password')
         if cmd.startswith('web:'):
             password=cmd[4:]
             key=secrets.token_hex(32)
@@ -71,6 +73,17 @@ with sync_playwright() as pw:
     assert p.evaluate("localStorage.getItem('fcweb.session.v1')") == key
     p.click('[data-tab=settings]')
     p.wait_for_function("document.querySelector('#network').textContent==='TestNetwork'")
+    assert p.inner_text('#tcpStatus')=='Original key file'
+    p.fill('#tcpPass','bridge-test');p.fill('#tcpAgain','wrong-test');p.click('#tcpForm button.primary')
+    p.wait_for_function("document.querySelector('#notice').textContent.includes('do not match')")
+    p.fill('#tcpAgain','bridge-test');p.click('#tcpForm button.primary')
+    p.wait_for_function("document.querySelector('#tcpStatus').textContent==='Bridge password'",timeout=15000)
+    record=bytes.fromhex(calls[-1][4:])
+    assert record[12:]==hashlib.pbkdf2_hmac('sha256',b'bridge-test',record[:12],100000)
+    p.click('#tcpOpen');p.wait_for_function("document.querySelector('#notice').textContent.includes('No password')")
+    assert calls[-1]=='tcp:open'
+    p.click('#tcpLegacy');p.wait_for_function("document.querySelector('#notice').textContent.includes('Original key file')")
+    assert calls[-1]=='tcp:legacy'
     p.fill('#apPass','setup5678');p.fill('#apAgain','setup5678');p.click('#apForm button')
     p.wait_for_function("document.querySelector('#notice').textContent.includes('hotspot password saved')")
     assert calls[-1]=='hotspot:setup5678'

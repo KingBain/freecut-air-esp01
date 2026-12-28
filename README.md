@@ -73,7 +73,7 @@ See the [job controls and limits](esp01-firmware/README.md#use).
 
 ## Sending directly from Inkscape
 
-Install the [Freecut extension for Inkscape 1.4+](inkscape/README.md) to send selected paths or all visible artwork over Wi-Fi. Open **Extensions → Freecut → Send to Cricut**, enter the path to `bridge.key` from `flash.py`, and click **Check connection**. Use **Dry run** to check placement before sending. Browser Stop and Resume controls only work for browser jobs.
+Install the [Freecut extension for Inkscape 1.4+](inkscape-freecut-extension/README.md) to send selected paths or all visible artwork over Wi-Fi. In the web interface, choose [Settings → Serial bridge](esp01-firmware/README.md#serial-bridge). Set a separate bridge password or explicitly choose **No password** on a trusted network. In Inkscape, open **Extensions → Freecut → Send to Cricut**, enter the bridge password (leave it blank for open access), and click **Check connection**. The original key file remains available for older installations. Use **Dry run** to check placement before sending. Browser Stop and Resume controls only work for browser jobs.
 
 ## Project history
 

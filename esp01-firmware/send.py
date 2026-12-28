@@ -35,14 +35,28 @@ def exact(s,n):
     while len(buf)<n:
         part=s.recv(n-len(buf))
         if not part:
-            raise ConnectionError('Bridge closed connection. Check the key and status.')
+            raise ConnectionError('Bridge closed connection. Check the bridge password or key and status.')
         buf+=part
     return buf
+
+def negotiate(sock,secret):
+    # Byte keys are for legacy firmware. Only an explicit blank string opts in to open mode.
+    if isinstance(secret,bytes):
+        return secret
+    hello=exact(sock,16)
+    if hello==b'FREECUT-OPEN-v01':
+        if secret:raise ValueError('Bridge has no password. Clear the field or enable a password in web Settings.')
+        return None
+    if not hello.startswith(b'FCB2'):
+        raise ValueError('Select a serial bridge mode in web Settings or use the original key file.')
+    if not re.fullmatch(r'[ -~]{8,63}',secret):
+        raise ValueError('Enter the bridge password set in web Settings (8–63 printable ASCII characters).')
+    return hashlib.pbkdf2_hmac('sha256',secret.encode('ascii'),hello[4:],100000)
 
 def frame(s,key,data):
     challenge=exact(s,16)
     msg=len(data).to_bytes(2,'big')+data
-    s.sendall(msg+hmac.digest(key,challenge+msg,'sha256'))
+    s.sendall(msg+(b'OPEN'+bytes(28) if key is None else hmac.digest(key,challenge+msg,'sha256')))
     ack=exact(s,1)
     if ack==b'F':
         raise ValueError('Fault latched. Inspect and reset both devices.')
@@ -55,8 +69,11 @@ def frame(s,key,data):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--host',default='cricut-web.local')
+    access=ap.add_mutually_exclusive_group()
+    access.add_argument('--password',action='store_true',help='Prompt for the serial bridge password')
+    access.add_argument('--open',action='store_true',help='Use a bridge explicitly set to No password')
     g=ap.add_mutually_exclusive_group(required=True)
-    g.add_argument('--check',action='store_true',help='Network and key only')
+    g.add_argument('--check',action='store_true',help='Check connection without movement')
     g.add_argument('--loopback',action='store_true',help='Detached ESP with GPIO2 linked to RX')
     g.add_argument('--validate',type=Path)
     g.add_argument('--send',type=Path)
@@ -69,10 +86,16 @@ def main():
             return
         if input('Confirm mat, origin, clearance and supervision. Type CUT: ')!='CUT':
             sys.exit('Cancelled.')
-    key=Path(__file__).with_name('bridge.key').read_bytes()
-    if len(key)!=32:
-        raise ValueError('Invalid key.')
+    if a.password:
+        import getpass
+        key=getpass.getpass('Serial bridge password: ')
+        if not key:raise ValueError('Password required. Use --open for No password.')
+    elif a.open:key=''
+    else:
+        key=Path(__file__).with_name('bridge.key').read_bytes()
+        if len(key)!=32:raise ValueError('Invalid key.')
     with socket.create_connection((a.host,9100),timeout=6) as s:
+        key=negotiate(s,key)
         s.settimeout(135)
         if a.loopback:
             if frame(s,key,b' ')!=b'L':

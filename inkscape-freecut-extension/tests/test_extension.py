@@ -22,7 +22,8 @@ def receive(conn,n):
     return buf
 
 class Esp:
-    def __init__(self,sessions,answer=b'K'):
+    def __init__(self,sessions,answer=b'K',mode='legacy'):
+        self.mode=mode
         self.key=os.urandom(32)
         self.data=[]
         self.error=None
@@ -43,6 +44,11 @@ class Esp:
                 c,_=self.sock.accept()
                 with c:
                     c.settimeout(3)
+                    if self.mode=='password':
+                        salt=os.urandom(12)
+                        c.sendall(b'FCB2'+salt)
+                        self.key=hashlib.pbkdf2_hmac('sha256',b'correct-test',salt,100000)
+                    elif self.mode=='open':c.sendall(b'FREECUT-OPEN-v01')
                     while True:
                         challenge=os.urandom(16)
                         c.sendall(challenge[:6]);c.sendall(challenge[6:])
@@ -51,7 +57,8 @@ class Esp:
                         assert length<=512
                         block=receive(c,length)
                         sig=receive(c,32)
-                        if not hmac.compare_digest(hmac.digest(self.key,challenge+head+block,'sha256'),sig):
+                        expected=b'OPEN'+bytes(28) if self.mode=='open' else hmac.digest(self.key,challenge+head+block,'sha256')
+                        if not hmac.compare_digest(expected,sig):
                             break
                         assert not block or block.endswith(b';')
                         if block:
@@ -129,6 +136,20 @@ class Tests(unittest.TestCase):
         self.assertTrue(stream.startswith(b'IN;\nVS3;\nFS3;'))
         self.assertGreater(len(esp.data),1)
         self.assertTrue(stream.endswith(b'PU0,0;'))
+    def test_new_modes(self):
+        for mode,secret in [('password','correct-test'),('open','')]:
+            with Esp(2,mode=mode) as esp:
+                self.assertEqual(f.transfer('127.0.0.1',esp.port,secret),b'K')
+                f.transfer('127.0.0.1',esp.port,secret,[b'IN;',b'PU0,0;'])
+            self.assertEqual(esp.data,[b'IN;',b'PU0,0;'])
+    def test_wrong_password(self):
+        with Esp(1,mode='password') as esp:
+            self.assertRaises(ValueError,f.transfer,'127.0.0.1',esp.port,'wrong-test')
+        self.assertFalse(esp.data)
+    def test_no_fallback(self):
+        for greeting,secret in [(b'FCB2'+bytes(12),''),(b'FREECUT-OPEN-v01','correct-test'),(bytes(16),'')]:
+            with patch.object(f,'exact',return_value=greeting):
+                self.assertRaises(ValueError,f.negotiate,None,secret)
     def test_bad_key(self):
         with Esp(1) as esp:
             self.assertRaises(ValueError,f.transfer,'127.0.0.1',esp.port,b'0'*32)
