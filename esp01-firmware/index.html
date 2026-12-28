@@ -1,0 +1,389 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Freecut · Cutting room</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4ef;color:#142f31;font:15px/1.45 system-ui,sans-serif}
+header,main,footer{width:min(1050px,94%);margin:auto}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:23px 0}strong{font-size:23px;letter-spacing:-1px}b{font-weight:650}
+.logo{display:inline-grid;place-items:center;background:#135c51;color:white;border-radius:9px;width:34px;height:34px;margin-right:9px}
+#net{font-size:13px;border-radius:18px;padding:6px 12px;background:#e0eae4}
+main{display:grid;grid-template-columns:1.5fr 1fr;gap:18px;align-items:start}
+section,aside{padding:22px;background:white;border:1px solid #dce3dd;border-radius:18px;min-width:0}
+h1,h2,p{margin:0 0 10px}h1{font-size:21px;overflow-wrap:anywhere}h2{font-size:17px}small,footer,.sub{color:#526963;font-size:13px}
+canvas{display:block;width:100%;background:#eaf4ed;border-radius:8px;max-height:68vh;object-fit:contain}
+#drop{display:block;cursor:pointer;text-align:center;border:2px dashed #9ab8ad;color:#11574b;background:#f4faf7;padding:18px 8px;border-radius:12px;margin-bottom:16px}
+#drop:hover,#drop.over{background:#d7f4e7}input,button{display:block;background:white;border:1px solid #c6d4cc;border-radius:9px;padding:11px;font:inherit;color:inherit;width:100%;min-width:0}
+input{margin-top:4px}label{display:block;flex:1;font-size:14px;font-weight:550}
+button{cursor:pointer;font-weight:650}button:disabled{opacity:.45;cursor:default}
+#cut,#resume{background:#10634f;color:white;border-color:#10634f}#stop{background:#aa3528;color:white;border-color:#aa3528}
+.row+label,.row+.row,#controls,.gap{margin-top:13px}
+hr{border:none;border-top:1px solid #dee7e0;margin:18px 0}progress{width:100%;accent-color:#12836a;height:15px}
+#msg{margin-top:12px;font-size:14px;color:#7e411e;overflow-wrap:anywhere}footer{padding:16px 0 25px}
+[hidden]{display:none!important}@media(max-width:760px){main{grid-template-columns:1fr}section,aside{padding:15px}canvas{max-height:46vh}header{padding:14px 0}}
+</style>
+<header><strong><span class="logo">✂︎</span>Freecut</strong><span id="net">Connecting…</span></header>
+<style>
+nav,#notice{width:min(1050px,94%);margin:0 auto 18px}
+nav{display:flex;align-items:center;gap:5px;border-bottom:1px solid #cfdbd4}
+nav button{width:auto;background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;padding:10px 16px;color:#516460;font-size:14px}
+nav .selected{color:#0c6553;border-color:currentColor}
+#signout{margin-left:auto;font-weight:450}
+#notice{background:#d8ece3;color:#144e3b;padding:10px 15px;border-radius:9px}
+.primary{background:#10634f;border-color:#10634f;color:#fff}
+#signin{margin:8vh auto;max-width:390px;width:94%;padding:28px}
+#signin label{margin:16px 0}input[type=checkbox]{display:inline;width:auto;margin-right:7px;accent-color:#10634f}
+#settings,#console{grid-template-columns:1.2fr 1fr}
+#settings label{margin:12px 0}
+#settings form+form{border-top:1px solid #dee7e0;margin-top:22px;padding-top:20px}
+#settings button,#console button{font-size:14px}
+#settings .primary{width:auto}
+textarea,pre,code{font:14px/1.6 ui-monospace,Consolas,monospace}
+textarea,pre{display:block;box-sizing:border-box;width:100%;min-height:160px;padding:14px;border:1px solid #c6d4cc;border-radius:10px;margin:10px 0;color:#123b35;background:#fafcfb;resize:vertical}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:260px;font-size:13px;resize:none}
+#incoming{background:#142f31;color:#c8f3de;border-color:#142f31}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}
+.chips button{font-size:13px!important;width:auto;padding:7px 11px;background:#eff6f2}
+dl{display:grid;grid-template-columns:auto 1fr;gap:12px;margin:0 0 16px;font-size:14px}
+dd{margin:0;text-align:right;overflow-wrap:anywhere;font-weight:550}dt{color:#526963}
+#consoleStatus{color:#135c51;font-size:13px}#signinError{color:#98361b}
+@media(max-width:760px){#settings,#console{grid-template-columns:1fr}nav{gap:0}nav button{font-size:13px;padding:10px 7px}}
+</style>
+<section id="signin"><h1>Sign in to Freecut</h1><p class="sub">Use the web password for this bridge.</p>
+<form id="login"><label>Web password<input id="key" type="password" autocomplete="current-password" required></label>
+<label><input id="remember" type="checkbox">Remember this browser</label>
+<button class="primary">Sign in</button><div id="signinError" role="alert" class="gap"></div></form></section>
+<nav hidden id="tabs"><button data-tab="cutting">Cutting mat</button><button data-tab="console">Console</button><button data-tab="settings">Settings</button><button id="signout">Sign out</button></nav>
+<div id="notice" hidden role="status"></div>
+<main hidden id="settings">
+<section>
+<form id="webForm"><h2>Web password</h2><p class="sub">Changing this signs out all browsers. Use 8–63 characters.</p>
+<label>New password<input id="webPass" type="password" required minlength="8" maxlength="63" autocomplete="new-password"></label>
+<label>Confirm password<input id="webAgain" type="password" required autocomplete="new-password"></label>
+<button class="primary">Save web password</button></form>
+<form id="apForm"><h2>Recovery hotspot</h2><p class="sub">After 45 seconds offline, join <b id="apName"></b> and open 192.168.4.1.</p>
+<label>New hotspot password<input id="apPass" type="password" required minlength="8" maxlength="63" autocomplete="new-password"></label>
+<label>Confirm hotspot password<input id="apAgain" type="password" required autocomplete="new-password"></label>
+<button class="primary">Save hotspot password</button></form>
+</section>
+<aside><h2>Bridge</h2><dl><dt>Network</dt><dd id="network"></dd><dt>IP address</dt><dd id="ip"></dd><dt>MAC address</dt><dd id="mac"></dd><dt>Signal</dt><dd id="rssi"></dd><dt>Free heap</dt><dd id="heap"></dd></dl>
+<hr><form id="wifiForm"><h2>Change Wi-Fi</h2><p class="sub">The bridge will try the new network for 30 seconds before returning to the previous one.</p>
+<label>2.4 GHz network name<input id="ssid" required maxlength="32" autocomplete="off"></label>
+<label>Network password<input id="wifiPass" type="password" required minlength="8" maxlength="63" autocomplete="off"></label>
+<button class="primary">Connect</button></form>
+<hr><button id="restart">Restart bridge</button></aside></main>
+<main hidden id="console">
+<section><div class="row"><h1>Plotter console</h1><b id="consoleStatus"></b></div>
+<p class="sub">Enter HPGL commands separated by semicolons. Line breaks are removed. Each inch is 400 steps.</p>
+<div class="chips"><button data-add="IN;">Initialize</button><button data-add="VS1;">Speed 1</button><button data-add="FS1;">Pressure 1</button><button data-add="PU0,0;">Pen up to origin</button></div>
+<label for="cmd">Commands</label><textarea maxlength="1024" id="cmd" spellcheck="false" autocomplete="off" placeholder="PU200,200;&#10;PU0,0;"></textarea>
+<div class="row sub"><span>Ctrl + Enter to send</span><span id="length">0 / 1024</span></div>
+<div class="row gap"><button id="clearCmd">Clear</button><button class="primary" id="sendCmd">Send commands</button></div>
+<p class="sub gap">Send can move the cutter immediately. Use PU with coordinates to lift the blade. Manual commands bypass the file preview and bounds checks.</p>
+<hr><h2>Recent sends</h2><div id="history" class="sub">Select a previous entry to edit it.</div>
+</section>
+<aside><div class="row"><h2>Cutter output</h2><small>RX · 9600 baud</small></div>
+<pre id="incoming">Waiting for serial output…</pre><p class="sub">Last 768 text bytes from the cutter. Most movement commands are silent.</p>
+<hr><h2>HPGL examples</h2>
+<dl><dt>Lift and move</dt><dd><code>PU200,200;</code></dd><dt>Cut to a point</dt><dd><code>PD600,200;</code></dd><dt>Speed 1–9</dt><dd><code>VS4;</code></dd><dt>Pressure 1–10</dt><dd><code>FS3;</code></dd></dl>
+<p class="sub">X feeds the mat. Y moves the carriage from its home on the right. Choose coordinates within your material.</p></aside></main>
+<main id="cutting" hidden><section><h1 id="name">Cutting mat</h1>
+<div class="row sub"><span id="size">12 × 12 in · 1 in grid</span><span>Home ↗︎</span></div>
+<canvas class="gap" width="960" height="960" id="mat"></canvas>
+<div class="row gap sub"><span>Dark · design</span><span style="color:#087a57">Green · sent to cutter</span></div>
+</section>
+<aside><h2>New job</h2>
+<label id="drop" tabindex="0">Drop a file or browse<br><small>Freecut .fcj or simple .svg</small><input id="file" type="file" accept=".fcj,.svg" hidden></label>
+<div id="svgOptions" hidden><label>Design width (in)<input id="width" type="number" min=".05" max="11" step=".05" value="2"></label>
+<div class="row"><label>Speed (1–9)<input id="speed" type="number" min="1" max="9" value="3"></label><label>Pressure (1–10)<input id="pressure" type="number" min="1" max="10" value="3"></label></div>
+<p class="sub gap">Outlines only. Check the preview for every path. Allow a half-inch margin.</p></div>
+<p class="sub" id="meta">Choose a job to preview before cutting.</p>
+
+<button class="gap" id="cut" disabled>Send &amp; cut</button>
+<hr><div class="row"><b id="state">Idle</b><span id="pct">0%</span></div>
+<progress id="progress" value="0" max="1"></progress>
+<div id="controls" class="row"><button id="stop" disabled>Stop</button><button id="resume" disabled>Resume</button></div>
+<button id="discard" class="gap" hidden>Discard stopped job</button>
+<div role="status" id="msg"></div>
+<p class="sub gap">Stop requests a blade lift at the next command boundary. Buffered moves can continue. Stay with the machine.</p>
+</aside></main>
+<footer>Expression · ESP-01S &nbsp; / &nbsp; Live progress measures transmission. Wait for motion to finish before unloading.</footer>
+<script src="sha256.min.js"></script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), enc=new TextEncoder(),ctx=$('mat').getContext('2d')
+let design='',hash='',moves=[],height=12,svg='',current={state:'offline'},working=false,locked=false,version=0
+function note(s){$('msg').textContent=s}
+function must(ok,why){if(!ok)throw Error(why)}
+function paint(){
+ const W=960,H=height*80,c=$('mat');c.height=H
+ ctx.lineWidth=1
+ for(let i=0;i<=Math.max(height,12);i++){
+  ctx.strokeStyle=i%3?'#cfe1d6':'#adcab9';ctx.beginPath()
+  ctx.moveTo(i*80,0);ctx.lineTo(i*80,H);ctx.moveTo(0,i*80);ctx.lineTo(W,i*80);ctx.stroke()
+ }
+ ctx.fillStyle='#2c648a';ctx.beginPath();ctx.arc(W-6,6,6,0,7);ctx.fill()
+ let prev=[960,0],active=hash&&current.id===hash?current.n:0
+ ctx.lineWidth=3;ctx.lineJoin='round'
+ for(const [x,y,down,n] of moves){
+  const p=[W-y/5,x/5]
+  if(down){ctx.strokeStyle=n<=active?'#0baf72':'#1d393e';ctx.beginPath();ctx.moveTo(...prev);ctx.lineTo(...p);ctx.stroke()}
+  prev=p
+ }
+}
+function build(lines){
+ must(lines.length>=4&&lines[0]==='IN;'&&/^VS[1-9];$/.test(lines[1])&&/^FS([1-9]|10);$/.test(lines[2])&&lines.at(-1)==='PU0,0;','Expected FCJ1 commands and a final return to home.')
+ let n=0,maxX=0,pts=[]
+ for(const l of lines){
+   n+=l.length
+   if(n===3||/^(VS[1-9]|FS([1-9]|10));$/.test(l))continue
+   const m=/^P([DU])(\d{1,5}),(\d{1,4});$/.exec(l)
+   must(m&&+m[2]<=32000&&+m[3]<=4800,'Unsupported command or coordinates outside the machine limits.')
+   pts.push([+m[2],+m[3],m[1]==='D',n]);maxX=Math.max(maxX,+m[2])
+ }
+ must(n<=163840,'Job exceeds 160 KiB. Simplify the design.')
+ moves=pts;design=lines.join('');hash=sha256(design);height=Math.max(12,Math.ceil(maxX/400))
+ $('size').textContent='12 × '+height+' in · 1 in grid'
+ $('meta').textContent='Speed '+lines[1].slice(2,-1)+' · Pressure '+lines[2].slice(2,-1)+' · '+pts.length+' moves'
+ paint();buttons()
+}
+function fcj(bytes){
+ const sep=bytes.indexOf(10),dec=new TextDecoder('utf-8',{fatal:true})
+ must(sep>5,'Missing FCJ1 header.')
+ const h=dec.decode(bytes.slice(0,sep)).trimEnd(),b=bytes.slice(sep+1)
+ must(h.startsWith('FCJ1 ')&&h.endsWith(';'),'Expected an FCJ1 file.')
+ const m=JSON.parse(h.slice(5,-1))
+ must(m.body_bytes===b.length&&(!('body_sha256' in m)||sha256(b)===m.body_sha256),'FCJ size or checksum mismatch.')
+ const lines=dec.decode(b).split(/\r?\n/).map(s=>s.trim()).filter(Boolean)
+ must(lines[1]==='VS'+m.speed+';'&&lines[2]==='FS'+m.pressure+';','Speed or pressure mismatch.')
+ build(lines)
+}
+function svgJob(){
+ for(const id of ['width','speed','pressure'])must($(id).value&&$(id).checkValidity(),'Check width, speed and pressure.')
+ const doc=new DOMParser().parseFromString(svg,'image/svg+xml'),root=doc.documentElement
+ must(root.localName==='svg'&&!doc.querySelector('parsererror'),'Invalid SVG.')
+ const ns='http://www.w3.org/2000/svg',holder=document.createElementNS(ns,'svg')
+ holder.style.cssText='position:fixed;left:-5000px;top:0;width:500px;height:500px;visibility:hidden'
+ const shapes=[]
+ function add(node,to){
+  let tag=node.localName
+  if(['title','metadata','desc','defs','namedview'].includes(tag))return
+  must(['g','path','polyline','polygon','line','circle','ellipse','rect'].includes(tag),'Unsupported SVG element '+tag+'. Export as FCJ instead.')
+  must(!['style','display','visibility','clip-path','mask','filter','class','opacity'].some(a=>node.hasAttribute(a)),'Styled or hidden geometry detected. Use plain SVG or FCJ.')
+  const el=document.createElementNS(ns,tag)
+  for(const a of node.attributes){
+    if(!/^(transform|d|x|y|x1|y1|x2|y2|r|cx|cy|rx|ry|width|height|points)$/.test(a.name))continue
+    must(!a.value.includes('%'),'Use absolute coordinates.')
+    el.setAttribute(a.name,a.value)
+  }
+  if(tag==='path')must((el.getAttribute('d')?.match(/[Mm]/g)||[]).length===1,'Split compound paths or export FCJ.')
+  to.append(el)
+  if(tag==='g'){for(const child of node.children)add(child,el)}
+  else shapes.push(el)
+ }
+ must(!['transform','style','display','visibility','opacity'].some(a=>root.hasAttribute(a)),'Use plain SVG or FCJ.')
+ for(const node of root.children)add(node,holder)
+ must(shapes.length&&shapes.length<=500,'Use 1–500 simple shapes.')
+ document.body.append(holder)
+ try{
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+ const all=shapes.map(el=>{
+  const mx=el.getCTM(),len=el.getTotalLength()
+  must(len>0&&mx,'Empty SVG geometry.')
+  const pt=t=>el.getPointAtLength(t*len).matrixTransform(mx)
+  for(let i=0;i<=200;i++){const p=pt(i/200);left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y)}
+  return {pt,len:len*Math.max(Math.hypot(mx.a,mx.b),Math.hypot(mx.c,mx.d)),el,mx}
+ })
+ must(right-left>0,'Design must have a nonzero width.')
+ const scale=400*Number($('width').value)/(right-left)
+ must((bottom-top)*scale<=4400,'Reduce width to fit the 12 inch mat.')
+ const lines=['IN;','VS'+$('speed').value+';','FS'+$('pressure').value+';']
+ for(const {pt,len,el,mx} of all){
+   let count=Math.ceil(len*scale/5)
+   must(count<20000&&lines.length<20000,'Simplify this SVG.')
+   let points
+   if(el.points){points=Array.from(el.points,p=>p.matrixTransform(mx));if(el.localName==='polygon')points.push(points[0])}
+   else points=Array.from({length:count+1},(_,i)=>pt(i/count))
+   let prev=''
+   for(const p of points){
+     const coord=Math.round(200+(p.y-top)*scale)+','+Math.round(4600-(p.x-left)*scale)+';'
+     if(prev!==coord)lines.push((prev?'PD':'PU')+coord)
+     prev=coord
+   }
+ }
+ build([...lines,'PU0,0;'])
+ }finally{holder.remove()}
+}
+function clear(){design=hash='';moves=[];height=12;$('meta').textContent='';$('size').textContent='12 × 12 in · 1 in grid';paint();buttons()}
+async function loadFile(file){
+ if(!token||!file||working||locked||tab!=='cutting')return
+ let request=++version;clear();note('');svg='';$('svgOptions').hidden=true;$('name').textContent=file.name
+ try{
+   must(file.size<=1048576,'Maximum input size is 1 MiB.')
+   const bytes=new Uint8Array(await file.arrayBuffer());if(request!==version)return
+   if(/\.svg$/i.test(file.name)){svg=new TextDecoder().decode(bytes);$('svgOptions').hidden=false;svgJob()}
+   else fcj(bytes)
+ }catch(e){note(e.message)}
+}
+$('file').onchange=e=>loadFile(e.target.files[0])
+$('drop').onkeydown=e=>{if(e.key==='Enter')$('file').click()}
+document.ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
+document.ondragleave=()=>$('drop').classList.remove('over')
+document.ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');loadFile(e.dataTransfer.files[0])}
+$('svgOptions').oninput=()=>{clear();note('');try{svgJob()}catch(e){note(e.message)}}
+const labels={console:'Sending commands',idle:'Idle',upload:'Uploading',ready:'Loaded',running:'Transmitting',stopping:'Stopping',stopped:'Stopped',sent:'Sent',fault:'Fault · inspect cutter',offline:'Offline'}
+function buttons(){
+ let st=current.state
+ locked=['console','running','stopping','stopped'].includes(st)
+ for(const id of ['file','speed','pressure','width'])$(id).disabled=working||locked
+ $('consoleStatus').textContent=(labels[st]||st)+(current.flow==='1'?' · XOFF':'')
+ $('sendCmd').disabled=working||locked||current.flow==='1'||!['idle','sent'].includes(st)
+ $('signout').disabled=working
+ for(const b of document.querySelectorAll('#settings button'))b.disabled=working||locked||st==='offline'
+ $('cut').disabled=working||locked||!design||['fault','offline'].includes(st)
+ $('stop').disabled=working||st!=='running'
+ $('resume').disabled=working||st!=='stopped'
+ $('discard').hidden=st!=='stopped';$('discard').disabled=working
+}
+function update(s){
+ const [state,n,total,nonce,signal,flow,id]=s.split(' ')
+ must(labels[state]&&/^[a-f0-9]{32}$/.test(nonce),'Check connection.')
+ current={state,n:+n,total:+total,nonce,id,flow}
+ $('net').textContent='Wi-Fi · '+signal+' dBm'
+ $('state').textContent=labels[state]+(flow==='1'?' · XOFF':'')
+ let part=+total?+n/+total:0
+ $('pct').textContent=Math.floor(100*part)+'%';$('progress').value=part;buttons();paint()
+}
+async function api(path,options={}){
+ let res=await fetch(path,{cache:'no-store',...options}),s=await res.text()
+ must(res.ok,s||'Request failed');update(s)
+}
+let token='',tab='cutting',polling=false,cacheName='fcweb.session.v1',seen=''
+function toast(s){$('notice').textContent=s;$('notice').hidden=!s}
+function logout(message=''){
+ token='';sessionStorage.removeItem(cacheName);localStorage.removeItem(cacheName)
+ $('signin').hidden=false;$('tabs').hidden=true
+ for(const part of ['settings','cutting','console'])$(part).hidden=true
+ $('signinError').textContent=message;$('login').reset();toast('')
+ for(const f of ['apForm','wifiForm','webForm'])$(f).reset()
+ $('incoming').textContent='Waiting for serial output…';$('history').replaceChildren();$('cmd').value='';seen=''
+}
+function navigate(id){
+ tab=id;toast('')
+ for(const b of document.querySelectorAll('[data-tab]')){b.classList.toggle('selected',id===b.dataset.tab);$(b.dataset.tab).hidden=b.dataset.tab!==id}
+ $('signin').hidden=true;$('tabs').hidden=false
+ if(id==='settings'||id==='console')poll()
+}
+async function signed(path,b,sign=b,k=token){
+ let res=await fetch('/'+path,{method:'POST',cache:'no-store',headers:{'Content-Type':'text/plain','X-Sign':sha256.hmac(k,current.nonce+':'+sign)},body:b})
+ let text=await res.text()
+ if(res.status===403&&path!=='login')logout('Sign in again to reconnect.')
+ must(res.ok,text||'Request failed')
+ return text
+}
+async function send(body){update(await signed('control',body))}
+async function refresh(){await api('/status')}
+async function info(){
+ const data=(await signed('info','info')).split('\n')
+ must(data.length>=6,'Device information unavailable.')
+ const [ip,mac,signal,heap,id,...ssid]=data
+ $('ip').textContent=ip;$('mac').textContent=mac;$('rssi').textContent=signal+' dBm'
+ $('network').textContent=ssid.join('\n');$('heap').textContent=(Number(heap)/1024).toFixed(1)+' KiB'
+ $('apName').textContent='Freecut-Setup-'+id
+}
+async function poll(){
+ if(working||polling||!token)return
+ polling=true
+ try{
+   await refresh()
+   if(tab==='console'){
+     const log=await signed('monitor','monitor')
+     if(log!==seen){seen=log;$('incoming').textContent=log||'Waiting for serial output…';$('incoming').scrollTop=$('incoming').scrollHeight}
+   }
+   if(tab==='settings')await info()
+ }catch{current={state:'offline'};$('net').textContent='Offline';$('state').textContent='Check machine';buttons()}
+ finally{polling=false}
+}
+async function act(fn){
+ if(working||!token)return
+ working=true;buttons();note('');toast('')
+ try{
+   while(polling)await new Promise(r=>setTimeout(r,25))
+   await refresh();await fn()
+ }catch(e){if(token)toast(e.message)}
+ finally{working=false;buttons()}
+}
+async function start(saved){
+ working=true;$('login').querySelector('button').disabled=true
+ try{
+   await refresh()
+   if(!saved){
+     token=await signed('login','login','login',sha256('freecut:'+$('key').value))
+     must(/^[a-f0-9]{64}$/.test(token),'Invalid login response.')
+     ;($('remember').checked?localStorage:sessionStorage).setItem(cacheName,token)
+     $('login').reset();await refresh()
+   }
+   await info()
+   navigate('cutting')
+ }catch(e){
+   if(!token||!saved)logout(e.message)
+   else $('signinError').textContent='Unable to reach the bridge. Reload to try again.'
+ }finally{working=false;$('login').querySelector('button').disabled=false;buttons()}
+}
+$('login').onsubmit=e=>{e.preventDefault();start(false)}
+$('signout').onclick=()=>logout()
+for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>navigate(b.dataset.tab)
+for(const type of ['web','ap'])$(type+'Form').onsubmit=e=>{
+ e.preventDefault()
+ act(async()=>{
+   const pass=$(type+'Pass').value
+   must(pass===$(type+'Again').value,'The passwords do not match.')
+   if(type==='ap')must(/^[ -~]{8,63}$/.test(pass),'Use 8–63 printable ASCII characters for the hotspot.')
+   await signed('settings',type==='web'?'web:'+sha256('freecut:'+pass):'hotspot:'+pass)
+   $(type+'Form').reset()
+   if(type==='web')logout('Password saved. Sign in with your new password.')
+   else toast('Recovery hotspot password saved.')
+ })
+}
+$('wifiForm').onsubmit=e=>{
+ e.preventDefault()
+ if(!confirm('Switch networks? The bridge may get a different IP.'))return
+ act(async()=>{
+  let n=$('ssid').value,p=$('wifiPass').value
+  must(enc.encode(n).length<=32&&enc.encode(p).length<=63,'Use a network name up to 32 bytes and a password up to 63 bytes.')
+  const msg=await signed('settings','wifi:'+n+'\n'+p)
+  $('wifiForm').reset();toast(msg+' Reopen cricut-web.local or check DHCP for the new address.')
+ })
+}
+$('restart').onclick=()=>{if(confirm('Restart the ESP bridge?'))act(async()=>toast(await signed('settings','reboot')))}
+function countInput(){ $('length').textContent=$('cmd').value.length+' / 1024' }
+$('cmd').oninput=countInput
+$('clearCmd').onclick=()=>{$('cmd').value='';countInput()}
+for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>{$('cmd').value+=($('cmd').value?'\n':'')+b.dataset.add;countInput();$('cmd').focus()}
+$('cmd').onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('sendCmd').click()}}
+$('sendCmd').onclick=()=>{
+ let raw=$('cmd').value.trim()
+ if(!raw||raw.length>1024||!/^[ -~\r\n]+$/.test(raw)||!raw.endsWith(';')||raw.split(/\r?\n/).some(l=>l.trim()&&!l.trim().endsWith(';')))return toast('End each HPGL line with a semicolon. Use up to 1024 ASCII characters.')
+ const b=raw.replace(/[\r\n]/g,'')
+ act(async()=>{
+   await signed('console',b,'console:'+b)
+   toast('Queued for serial transmission. Watch the cutter until motion stops.')
+   const history=$('history'),entry=document.createElement('button')
+   entry.style.cssText='margin:7px 0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:13px monospace'
+   entry.textContent=b;entry.onclick=()=>{$('cmd').value=raw;countInput();$('cmd').focus()}
+   if(!history.children.length)history.replaceChildren()
+   history.prepend(entry);if(history.children.length>6)history.lastChild.remove()
+   await refresh()
+ })
+}
+$('cut').onclick=()=>{if(confirm('Start this job? Check the preview, material, home position and clearance. Stay with the cutter.'))act(async()=>{
+ const body=design,id=hash
+ await send('begin:'+id)
+ for(let i=0;i<body.length;i+=1024){await send('data:'+i+':'+body.slice(i,i+1024));note('Uploading '+Math.ceil(current.total/body.length*100)+'%')}
+ await send('finish');must(current.id===id,'Job changed.');await send('start:'+id);note('Watch the cutter. Sent does not mean motion has finished.')
+})}
+$('stop').onclick=()=>act(()=>send('stop'))
+$('resume').onclick=()=>{const id=current.id;if(confirm('Resume only if the mat, carriage and cutter have not been moved or reset.'))act(()=>send('resume:'+id))}
+$('discard').onclick=()=>{if(confirm('Discard the resume position?'))act(()=>send('discard'))}
+paint();buttons();token=sessionStorage.getItem(cacheName)||localStorage.getItem(cacheName)||''
+if(token)start(true);else $('net').textContent='ESP-01S'
+setInterval(poll,900)
+</script></html>
