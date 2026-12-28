@@ -1,4 +1,5 @@
 # Send to Cricut for Inkscape 1.4+
+<img width="1906" height="1444" alt="image" src="https://github.com/user-attachments/assets/c93bbb3c-3eba-4a30-adbe-7b8d05395d08" />
 
 Freecut 1.1 sends vector outlines directly over Wi-Fi to the [ESP-01 or ESP-01S bridge](../esp01-firmware/README.md). It requires the bridge key and Inkscape with GTK 3 Python bindings.
 
